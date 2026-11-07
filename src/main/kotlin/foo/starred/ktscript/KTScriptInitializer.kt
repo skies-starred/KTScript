@@ -1,0 +1,137 @@
+package foo.starred.ktscript
+
+import foo.starred.kbus.impl.KBus
+import foo.starred.kommand.IKommand
+import foo.starred.kommand.scopes.KommandCommandScope
+import foo.starred.ktscript.core.annotation.loader.KTScriptAnnotationLoader
+import foo.starred.ktscript.core.host.KTScriptHost
+import foo.starred.ktscript.core.modifier.LibraryModifier
+import foo.starred.ktscript.core.modifier.ModModifier
+import foo.starred.ktscript.core.modifier.PackageModifier
+import foo.starred.ktscript.core.module.impl.KTScriptModule
+import net.fabricmc.api.ClientModInitializer
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
+import net.fabricmc.loader.api.FabricLoader
+import net.minecraft.util.Util
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+
+//? if >= 26.3
+//import com.mojang.blaze3d.Blaze3D
+
+object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandSource> {
+    private val lock = Any()
+
+    override val loader: KommandCommandScope<FabricClientCommandSource> = KommandCommandScope()
+
+    @JvmField
+    val DIRECTORY = File(FabricLoader.getInstance().configDir.toFile(), "KTScript/scripts")
+
+    @JvmField
+    val LOGGER: Logger = LoggerFactory.getLogger(KTScriptInitializer::class.java)
+
+    @JvmField
+    val MODULES: ConcurrentHashMap<String, KTScriptModule> = ConcurrentHashMap()
+
+    @JvmField
+    val BUS: KBus = KBus()
+
+    override fun onInitializeClient() {
+        LOGGER.info("KTScript initialising...")
+
+        KTScriptAnnotationLoader.load()
+        compile()
+        register()
+
+        command("ktscript") {
+            alias("kts")
+
+            "reload" {
+                thread(name = "KTScript-Reload", isDaemon = true) {
+                    compile()
+                    register()
+                }
+            }
+
+            "files" {
+                DIRECTORY.mkdirs()
+                //? if >= 26.3 {
+                /*Blaze3D.openPath(DIRECTORY.toPath())
+                *///? } else {
+                Util.getPlatform().openFile(DIRECTORY)
+                //? }
+            }
+        }
+
+        ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
+            loader.register(dispatcher)
+        }
+
+        LOGGER.info("KTScript initialised.")
+    }
+
+    fun compile() {
+        synchronized(lock) {
+            PackageModifier.clear()
+            DIRECTORY.mkdirs()
+
+            val folders = DIRECTORY.walkTopDown().filter { it.isDirectory && !it.name.startsWith(".") }.toList()
+            if (folders.isEmpty()) return
+
+            val libraries = folders.mapNotNull { it.resolve("library.kts").takeIf(File::isFile) }
+            val mods = folders.mapNotNull { it.resolve("main.kts").takeIf(File::isFile) }
+            if (libraries.isEmpty() && mods.isEmpty()) return
+
+            val jars = (libraries + mods).map { PackageModifier.key(it).let { (key, time) -> "$key-$time.jar" } }.toSet()
+            KTScriptHost.cache.walkTopDown().filter { it.isFile && it.extension == "jar" && it.name !in jars }.forEach { it.delete() }
+
+            for (library in libraries) {
+                LibraryModifier.compile(library)
+            }
+
+            LibraryModifier.reload(libraries)
+
+            val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+            val futures = mods.map { pool.submit(Callable { ModModifier.compile(it) }) }
+
+            pool.shutdown()
+            for (future in futures) runCatching { future.get() }
+        }
+    }
+
+    private fun register() {
+        val folders = DIRECTORY.walkTopDown().filter { it.isDirectory && !it.name.startsWith(".") }.toList()
+        if (folders.isEmpty()) return LOGGER.info("KTScript found no script modules or libraries")
+
+        val libraries = folders.mapNotNull { it.resolve("library.kts").takeIf(File::isFile) }
+        val mods = folders.mapNotNull { it.resolve("main.kts").takeIf(File::isFile) }
+        if (libraries.isEmpty() && mods.isEmpty()) return LOGGER.info("KTScript found no modules with main.kts or library.kts")
+
+        LibraryModifier.libraries.clear()
+        for (library in libraries) LibraryModifier.load(library)
+
+        val current = mods.map { PackageModifier.module(it) }.toSet()
+        val unloads = MODULES.values.filter { it.reloadable || it.name !in current }.map { it.name }.toSet()
+        unregister(unloads)
+
+        val pending = mods.filter { !MODULES.containsKey(PackageModifier.module(it)) }
+        val sorted = pending.sortedBy { it.name }
+        val size = sorted.size
+
+        var loaded = 0
+        for (mod in sorted) if (ModModifier.eval(mod)) loaded++
+        LOGGER.info("KTScript loaded $loaded/$size mods (${libraries.size} libraries)")
+    }
+
+    private fun unregister(modules: Set<String>) {
+        for (name in modules) {
+            MODULES.remove(name)?.unregister()
+        }
+    }
+}

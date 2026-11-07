@@ -14,13 +14,13 @@
   "entrypoints": {
     "preLaunch": [
       {
-        "value": "foo.starred.ktscript.KTScriptPreLaunchEntrypoint",
+        "value": "foo.starred.ktscript.core.prelaunch.KTScriptPreLaunchEntrypoint",
         "adapter": "kotlin"
       }
     ],
     "client": [
       {
-        "value": "foo.starred.ktscript.KTScript",
+        "value": "foo.starred.ktscript.KTScriptInitializer",
         "adapter": "kotlin"
       }
     ]
@@ -39,5 +39,5 @@
       "update_checker": false
     }
   },
-  "accessWidener": "${accessWidener}"
+  "accessWidener": "${tweaker}"
 }

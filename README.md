@@ -1,70 +1,104 @@
 # KTScript
 
-KTScript is a `.kts` script loader for Minecraft.
+KTScript is a high-performance `.kts` script loader and runtime environment for Minecraft.
 
-### How it works
+### Commands
 
-- Scripts are loaded from `./minecraft/config/KTScript/scripts`
-- On load, scripts are compiled and cached as jars in `./minecraft/config/KTScript/compiled`
-- Cached jars are invalidated automatically when a script is modified, so it always recompiles on change
-- Once loaded, scripts behave exactly like a native jar mod, achieving the same performance.
+- `/kts reload`: Recompiles and reloads all scripts
+- `/kts files`: Opens the `config/KTScript/scripts/` directory
 
-### Events
+### Included Libraries
 
-Scripts should use the KTScript event bus, instead of another event bus like Fabric API's event bus as they will not be cleaned up properly.
+- [Cascade](https://github.com/skies-starred/cascade): UI rendering library (custom fonts, rounded shapes, layout engine).
+- [Parallax](https://github.com/skies-starred/parallax): 3D rendering library (lines, bounding boxes, primitives).
+- [Kontext](https://github.com/skies-starred/library): Abstraction, HTTP, and utility library.
+- [KBus](https://github.com/skies-starred/kbus): Fast, type-safe event bus with trait and cancellation support.
+- [Kommand](https://github.com/skies-starred/kommand): Brigadier command DSL.
 
-If you want a specific event to be added to the custom event bus, please let me know!
+### Script Structure
 
-### Reload
+Scripts are organized by folder inside `config/KTScript/scripts/`:
 
-KTScript supports using the command ``/ktscript reload`` to reload all the scripts in-game.
+- **Libraries (`library.kts`)**: Declared with `@file:Library(id = "...")`. Top-level variables and functions are directly accessible to any module depending on them, and declared classes can be imported.
+- **Modules (`main.kts`)**: Declared with `@file:Module(...)`.
+- Any additional `.kts` files in the folder or nested directories share the same package and are compiled together with the module or library.
 
-### Utility files
+---
 
-The mod includes my [library](https://github.com/skies-starred/library) that you can use in the code. There is no documentation currently so you'll have to look through the library's code for anything that you need.
+### Examples
 
-### Script example
+#### Library Script (`veryCoolLibrary/library.kts`)
 
 ```kotlin
-@file:Mod(
-    name = "ExampleMod",
-    description = "Example mod",
+@file:Library(
+    id = "veryCoolLibrary",
+    name = "Library that everyone loves",
+    description = "Example Library",
     version = "1.0.0",
-    author = "Starred"
+    author = "skies-starred"
+)
+
+class CoreHelper {
+    fun format(text: String): String {
+        return "[KTScript] $text"
+    }
+}
+
+val helper = CoreHelper()
+
+fun ping() {
+    println(helper.format("pong"))
+}
+```
+
+#### Module Script (`example/main.kts`)
+
+```kotlin
+@file:Module(
+    name = "KTScript Module",
+    description = "Example module",
+    version = "1.0.0",
+    author = "skies-starred",
+    reloadable = true
 )
 
 @file:Dependencies(
-    mods = [], // array of mod ids
-    minecraft = ["26.1.*"] // array of minecraft versions
+    mods = ["fabricloader"], // array of mod ids
+    libraries = ["veryCoolLibrary"], // array of library ids
+    minecraft = [">=26.1"] // array of minecraft versions
 )
 
-// automatically set to ktscript.scripts.folderName if not set
-package com.example.ktscript
-
+import ktscript.scripts.veryCoolLibrary.CoreHelper // manually import classes
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket
 
-object Test {
-    init {
-        on<PacketEvent.Receive, ClientboundOpenScreenPacket> {
-            println("Opened screen ${title.string}")
-        }
-    }
+val directHelper = CoreHelper()
+
+var counter by state {
+    0 // persisted across reloads
 }
+
+counter += 1 // incremented on each reload
+
+veryCoolLibrary.ping()
+println(veryCoolLibrary.helper.format("Counter value: $counter"))
 
 once("init") {
-    println("Initialised once!")
+    println("Initialised once across reloads")
 }
 
-val sessionStart = persist("sessionStart") { System.currentTimeMillis() }
-
 // Mixins!
-hook<Minecraft>("setScreen") { (screen: Screen?) ->
+hook<Minecraft>("setScreen", KTScriptHookAt.HEAD) { (screen: Screen?) ->
     println("Screen changed to: $screen")
 }
 
-on<TickEvent.Client.Start> {
-    // Runs every client tick
+on<PacketEvent.Receive, ClientboundOpenScreenPacket> {
+    println("Opened screen: ${title.string}")
+}
+
+// Called on before reload
+unload {
+    println("Cleaning up on reload")
 }
 ```

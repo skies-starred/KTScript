@@ -1,0 +1,6 @@
+[versions]
+id = "ktscript"
+name = "KTScript"
+version = "0.0.1-b1"
+group = "foo.starred"
+tweaker = "ktscript.accesswidener"

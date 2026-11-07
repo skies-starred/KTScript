@@ -3,32 +3,35 @@ loom = "1.17-SNAPSHOT"
 kotlin = "2.4.10"
 
 devauth = "1.2.2"
-kommand = "1.0.2"
 
 fabric-loader = "0.19.3"
 fabric-language-kotlin = "1.13.13+kotlin.2.4.10"
 
-fabric-api-26-1 = "0.155.2+26.1.2"
-fabric-api-26-2 = "0.158.0+26.2"
-
-snowbird-26-1 = "016+26.1"
-snowbird-26-2 = "016+26.2"
+kbus = "2026.09.3"
+kommand = "2026.09.2"
+klassgraph = "2026.10.1"
+kontext = "2026.10.10"
+cascade = "2026.11.2"
+parallax = "2026.10.2"
+updater = "2026.10.3"
 
 bytebuddy = "1.15.11"
 
 [libraries]
-bytebuddy-agent = { module = "net.bytebuddy:byte-buddy-agent", version.ref = "bytebuddy" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 fabric-language-kotlin = { module = "net.fabricmc:fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
 
 devauth = { module = "me.djtheredstoner:DevAuth-fabric", version.ref = "devauth" }
+
+kbus = { module = "foo.starred:kbus", version.ref = "kbus" }
 kommand = { module = "foo.starred:kommand", version.ref = "kommand" }
+klassgraph = { module = "foo.starred:klassgraph", version.ref = "klassgraph" }
+cascade = { module = "foo.starred:cascade", version.ref = "cascade" }
+parallax = { module = "foo.starred:parallax", version.ref = "parallax" }
+kontext = { module = "foo.starred:kontext", version.ref = "kontext" }
+updater = { module = "foo.starred:updater", version.ref = "updater" }
 
-fabric-api-26-1 = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api-26-1" }
-fabric-api-26-2 = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api-26-2" }
-
-snowbird-26-1 = { module = "foo.starred:snowbird", version.ref = "snowbird-26-1" }
-snowbird-26-2 = { module = "foo.starred:snowbird", version.ref = "snowbird-26-2" }
+bytebuddy-agent = { module = "net.bytebuddy:byte-buddy-agent", version.ref = "bytebuddy" }
 
 kscript-common = { module = "org.jetbrains.kotlin:kotlin-scripting-common", version.ref = "kotlin" }
 kscript-host = { module = "org.jetbrains.kotlin:kotlin-scripting-jvm-host", version.ref = "kotlin" }
@@ -39,17 +42,8 @@ kscript-compiler-impl-embeddable = { module = "org.jetbrains.kotlin:kotlin-scrip
 kdaemon-embeddable = { module = "org.jetbrains.kotlin:kotlin-daemon-embeddable", version.ref = "kotlin" }
 
 [bundles]
-kotlin-extra = [
-    "kscript-common",
-    "kscript-host",
-    "kscript-jvm",
-    "kscript-runtime",
-    "kscript-compiler-embeddable",
-    "kscript-compiler-impl-embeddable",
-    "kdaemon-embeddable"
-]
+kotlin-extra = ["kscript-common", "kscript-host", "kscript-jvm", "kscript-runtime", "kscript-compiler-embeddable", "kscript-compiler-impl-embeddable", "kdaemon-embeddable"]
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-loom-obf = { id = "fabric-loom", version.ref = "loom" }
 loom = { id = "net.fabricmc.fabric-loom", version.ref = "loom" }
