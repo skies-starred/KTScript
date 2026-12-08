@@ -1,0 +1,57 @@
+name: Build
+on:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'gradle/**'
+      - 'src/**'
+      - 'LICENSE'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'settings.gradle.kts'
+      - 'stonecutter.gradle.kts'
+
+jobs:
+  build:
+    name: Build Project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: 25
+          distribution: 'microsoft'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: wrapper
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build with Gradle
+        run: ./gradlew buildAndCollect --no-daemon
+
+      - name: Install artifact uploader
+        run: npm install --no-save @actions/artifact@6.3.1
+
+      - name: Upload jars
+        uses: actions/github-script@v8
+        with:
+          script: |
+            require('node:fs').writeFileSync('upload.mjs', `
+              import { DefaultArtifactClient } from '@actions/artifact';
+              import { globSync } from 'node:fs';
+              import { basename, dirname, resolve } from 'node:path';
+
+              const artifact = new DefaultArtifactClient();
+              for (const file of globSync('build/libs/*/*.jar', { exclude: ['**/*-sources*.jar'] }).map(file => resolve(file)))
+                await artifact.uploadArtifact(basename(file), [file], dirname(file), { skipArchive: true });
+            `);
+            await import(require('node:url').pathToFileURL(require('node:path').resolve('upload.mjs')).href);
