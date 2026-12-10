@@ -21,6 +21,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import foo.starred.ktscript.api.storage.JsonStore
 
 //? if >= 26.3
 //import com.mojang.blaze3d.Blaze3D
@@ -35,6 +36,9 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
 
     @JvmField
     val LOGGER: Logger = LoggerFactory.getLogger(KTScriptInitializer::class.java)
+
+    @JvmField
+    val JSON: JsonStore = JsonStore("main/config")
 
     @JvmField
     val MODULES: ConcurrentHashMap<String, KTScriptModule> = ConcurrentHashMap()
@@ -133,5 +137,11 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
         for (name in modules) {
             MODULES.remove(name)?.unregister()
         }
+    }
+
+    object Data {
+        const val id: String = /*$ mod_id*/"ktscript"
+
+        var debug: Boolean by JSON.boolean("debug")
     }
 }
