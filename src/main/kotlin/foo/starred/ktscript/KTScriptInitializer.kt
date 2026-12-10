@@ -59,6 +59,12 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
                 }
             }
 
+            "unload" {
+                task {
+                    unload()
+                }
+            }
+
             "files" {
                 DIRECTORY.mkdirs()
                 //? if >= 26.3 {
@@ -133,6 +139,13 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
         thread(name = "KTScript-Task", isDaemon = true) {
             synchronized(lock, block)
         }
+    }
+
+    private fun unload() {
+        unregister(MODULES.keys.toSet())
+        LibraryModifier.reload(emptyList())
+        ModModifier.compiled.clear()
+        KTScriptSingletons.store.clear()
     }
 
     private fun unregister(modules: Set<String>) {
