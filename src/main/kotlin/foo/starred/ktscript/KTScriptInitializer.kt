@@ -4,6 +4,7 @@ import foo.starred.kbus.impl.KBus
 import foo.starred.kommand.IKommand
 import foo.starred.kommand.scopes.KommandCommandScope
 import foo.starred.ktscript.core.annotation.loader.KTScriptAnnotationLoader
+import foo.starred.ktscript.api.lifecycle.singleton.impl.KTScriptSingletons
 import foo.starred.ktscript.core.host.KTScriptHost
 import foo.starred.ktscript.core.modifier.LibraryModifier
 import foo.starred.ktscript.core.modifier.ModModifier
@@ -119,6 +120,7 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
         val current = mods.map { PackageModifier.module(it) }.toSet()
         val unloads = MODULES.values.filter { it.reloadable || it.name !in current }.map { it.name }.toSet()
         unregister(unloads)
+        KTScriptSingletons.remove(unloads - current)
 
         val pending = mods.filter { !MODULES.containsKey(PackageModifier.module(it)) }
         val sorted = pending.sortedBy { it.name }
