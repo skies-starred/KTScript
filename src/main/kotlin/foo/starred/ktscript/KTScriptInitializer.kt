@@ -3,6 +3,7 @@ package foo.starred.ktscript
 import foo.starred.kbus.impl.KBus
 import foo.starred.kommand.IKommand
 import foo.starred.kommand.scopes.KommandCommandScope
+import foo.starred.kontext.api.storage.impl.generic.extension.boolean
 import foo.starred.ktscript.core.annotation.loader.KTScriptAnnotationLoader
 import foo.starred.ktscript.api.lifecycle.singleton.impl.KTScriptSingletons
 import foo.starred.ktscript.core.host.KTScriptHost
