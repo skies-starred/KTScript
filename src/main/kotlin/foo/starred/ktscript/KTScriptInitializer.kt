@@ -155,10 +155,12 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
     }
 
     private fun unload() {
+        val count = MODULES.size
         unregister(MODULES.keys.toSet())
         LibraryModifier.reload(emptyList())
         ModModifier.compiled.clear()
         KTScriptSingletons.store.clear()
+        mainThread { "Unloaded $count mods".mod(MessagePrefixType.SUCCESS) }
     }
 
     private fun unregister(modules: Set<String>) {
