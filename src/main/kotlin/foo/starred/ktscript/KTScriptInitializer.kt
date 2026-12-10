@@ -53,7 +53,7 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
             alias("kts")
 
             "reload" {
-                thread(name = "KTScript-Reload", isDaemon = true) {
+                task {
                     compile()
                     register()
                 }
@@ -127,6 +127,12 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
         var loaded = 0
         for (mod in sorted) if (ModModifier.eval(mod)) loaded++
         LOGGER.info("KTScript loaded $loaded/$size mods (${libraries.size} libraries)")
+    }
+
+    private fun task(block: () -> Unit) {
+        thread(name = "KTScript-Task", isDaemon = true) {
+            synchronized(lock, block)
+        }
     }
 
     private fun unregister(modules: Set<String>) {
