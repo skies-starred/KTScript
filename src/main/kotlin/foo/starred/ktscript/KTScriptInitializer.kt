@@ -3,7 +3,9 @@ package foo.starred.ktscript
 import foo.starred.kbus.impl.KBus
 import foo.starred.kommand.IKommand
 import foo.starred.kommand.scopes.KommandCommandScope
+import foo.starred.kontext.api.storage.impl.generic.extension.boolean
 import foo.starred.ktscript.core.annotation.loader.KTScriptAnnotationLoader
+import foo.starred.ktscript.api.lifecycle.singleton.impl.KTScriptSingletons
 import foo.starred.ktscript.core.host.KTScriptHost
 import foo.starred.ktscript.core.modifier.LibraryModifier
 import foo.starred.ktscript.core.modifier.ModModifier
@@ -21,6 +23,10 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import foo.starred.ktscript.api.storage.JsonStore
+import foo.starred.kontext.abstraction.client.extension.mainThread
+import foo.starred.ktscript.api.messaging.enums.MessagePrefixType
+import foo.starred.ktscript.api.messaging.impl.MessagingAPI.mod
 
 //? if >= 26.3
 //import com.mojang.blaze3d.Blaze3D
@@ -35,6 +41,9 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
 
     @JvmField
     val LOGGER: Logger = LoggerFactory.getLogger(KTScriptInitializer::class.java)
+
+    @JvmField
+    val JSON: JsonStore = JsonStore("main/config")
 
     @JvmField
     val MODULES: ConcurrentHashMap<String, KTScriptModule> = ConcurrentHashMap()
@@ -53,9 +62,15 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
             alias("kts")
 
             "reload" {
-                thread(name = "KTScript-Reload", isDaemon = true) {
+                task {
                     compile()
-                    register()
+                    register(notify = true)
+                }
+            }
+
+            "unload" {
+                task {
+                    unload()
                 }
             }
 
@@ -105,33 +120,59 @@ object KTScriptInitializer : ClientModInitializer, IKommand<FabricClientCommandS
         }
     }
 
-    private fun register() {
+    private fun register(notify: Boolean = false) {
         val folders = DIRECTORY.walkTopDown().filter { it.isDirectory && !it.name.startsWith(".") }.toList()
-        if (folders.isEmpty()) return LOGGER.info("KTScript found no script modules or libraries")
 
         val libraries = folders.mapNotNull { it.resolve("library.kts").takeIf(File::isFile) }
+        val librariesSize = libraries.size
         val mods = folders.mapNotNull { it.resolve("main.kts").takeIf(File::isFile) }
-        if (libraries.isEmpty() && mods.isEmpty()) return LOGGER.info("KTScript found no modules with main.kts or library.kts")
 
         LibraryModifier.libraries.clear()
-        for (library in libraries) LibraryModifier.load(library)
+        val loadedLibrariesCount = libraries.count { LibraryModifier.load(it) }
 
         val current = mods.map { PackageModifier.module(it) }.toSet()
         val unloads = MODULES.values.filter { it.reloadable || it.name !in current }.map { it.name }.toSet()
         unregister(unloads)
+        KTScriptSingletons.remove(unloads - current)
 
-        val pending = mods.filter { !MODULES.containsKey(PackageModifier.module(it)) }
-        val sorted = pending.sortedBy { it.name }
-        val size = sorted.size
+        val pendingMods = mods.filter { !MODULES.containsKey(PackageModifier.module(it)) }.sortedBy { it.name }
+        val loadedModsCount = pendingMods.count { ModModifier.eval(it) }
+        val modsSize = pendingMods.size
 
-        var loaded = 0
-        for (mod in sorted) if (ModModifier.eval(mod)) loaded++
-        LOGGER.info("KTScript loaded $loaded/$size mods (${libraries.size} libraries)")
+        val msg = "Loaded $loadedModsCount/$modsSize mods, $loadedLibrariesCount/$librariesSize libraries"
+        if (!notify) return LOGGER.info("KTScript: $msg")
+
+        val failed = loadedModsCount < modsSize || loadedLibrariesCount < librariesSize
+        mainThread {
+            if (failed) "$msg, check logs".mod(MessagePrefixType.ERROR)
+            else msg.mod(MessagePrefixType.SUCCESS)
+        }
+    }
+
+    private fun task(block: () -> Unit) {
+        thread(name = "KTScript-Task", isDaemon = true) {
+            synchronized(lock, block)
+        }
+    }
+
+    private fun unload() {
+        val count = MODULES.size
+        unregister(MODULES.keys.toSet())
+        LibraryModifier.reload(emptyList())
+        ModModifier.compiled.clear()
+        KTScriptSingletons.store.clear()
+        mainThread { "Unloaded $count mods".mod(MessagePrefixType.SUCCESS) }
     }
 
     private fun unregister(modules: Set<String>) {
         for (name in modules) {
             MODULES.remove(name)?.unregister()
         }
+    }
+
+    object Data {
+        const val id: String = /*$ mod_id*/"ktscript"
+
+        var debug: Boolean by JSON.boolean("debug")
     }
 }
